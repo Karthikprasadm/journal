@@ -56,10 +56,9 @@ do_commit() {
   mkdir -p journal
   if [ ! -f "$file" ]; then
     printf '# %s\n\n' "$($DATE -d "$ts" +'%B %Y')" > "$file"
-    git add "$file"
   fi
   printf -- '- %s — %s\n' "$($DATE -d "$ts" +%H:%M)" "$msg" >> "$file"
-  git add -A
+  git add "$file"
   GIT_AUTHOR_DATE="$ts" GIT_COMMITTER_DATE="$ts" \
     git commit -q -m "$msg"
 }
@@ -67,14 +66,30 @@ do_commit() {
 commit_session() {
   local end_s="$1"
   local n="$2"
+  local min_s="${3:-0}"
   local -a epochs=()
   local cur="$end_s"
-  local i
+  local i remaining max_gap min_gap gap
 
-  # Walk backward with realistic inter-commit gaps, then emit oldest -> newest.
+  [ "$cur" -lt "$min_s" ] && cur="$min_s"
+
+  # Walk backward within [min_s, end_s] with realistic gaps, then emit oldest -> newest.
   for (( i = 0; i < n; i++ )); do
     epochs+=("$cur")
-    cur=$(( cur - $(rand_range 180 1200) ))
+    if [ "$i" -lt $(( n - 1 )) ]; then
+      if [ "$cur" -le "$min_s" ]; then
+        gap=0
+      else
+        remaining=$(( n - 1 - i ))
+        max_gap=$(( (cur - min_s) / remaining ))
+        [ "$max_gap" -gt 1200 ] && max_gap=1200
+        min_gap=180
+        [ "$max_gap" -lt "$min_gap" ] && min_gap="$max_gap"
+        gap=$(rand_range "$min_gap" "$max_gap")
+      fi
+      cur=$(( cur - gap ))
+      [ "$cur" -lt "$min_s" ] && cur="$min_s"
+    fi
   done
 
   for (( i = n - 1; i >= 0; i-- )); do
@@ -102,20 +117,30 @@ if [ "$backfill" -gt 0 ]; then
       sessions=2
     fi
 
+    day_start=$($DATE -d "$day 00:00:00" +%s)
+    prev_end_s="$day_start"
     for s in $(seq 1 "$sessions"); do
       n=$(pick_count "$dow")
       if [ "$s" -eq 1 ] && [ "$sessions" -eq 2 ]; then
-        end_ts="$day $(rand_range 11 13):$(rand_range 0 59):$(rand_range 0 59)"
+        end_ts="$day $(rand_range 10 12):$(rand_range 0 59):$(rand_range 0 59)"
+        min_s="$day_start"
+      elif [ "$sessions" -eq 2 ]; then
+        end_ts="$day $(rand_range 15 22):$(rand_range 0 59):$(rand_range 0 59)"
+        min_s=$(( prev_end_s + 1800 ))
       else
-        end_ts="$day $(rand_range 14 22):$(rand_range 0 59):$(rand_range 0 59)"
+        end_ts="$day $(rand_range 10 22):$(rand_range 0 59):$(rand_range 0 59)"
+        min_s="$day_start"
       fi
       end_s=$($DATE -d "$end_ts" +%s)
-      commit_session "$end_s" "$n"
+      commit_session "$end_s" "$n" "$min_s"
+      prev_end_s="$end_s"
     done
   done
 else
-  # Small random drift on top of GitHub Actions cron jitter.
-  sleep $(( RANDOM % 900 ))
+  # Small random drift on scheduled runs; skip the wait on manual workflow_dispatch.
+  if [ "${GITHUB_EVENT_NAME:-schedule}" = "schedule" ]; then
+    sleep $(( RANDOM % 900 ))
+  fi
 
   dow=$($DATE +%u)
   quiet_days=$(days_since_last_commit)
@@ -151,7 +176,14 @@ else
   fi
 
   now_s=$($DATE +%s)
+  today_start_s=$($DATE -d "$($DATE +%Y-%m-%d) 00:00:00" +%s)
+  last_s=$(git log -1 --format=%ct -- journal/ 2>/dev/null || true)
+  min_s="$today_start_s"
+  if [ -n "$last_s" ] && [ "$last_s" -ge "$today_start_s" ]; then
+    min_s=$(( last_s + 60 ))
+  fi
   end_s=$(( now_s - $(rand_range 60 1200) ))
+  [ "$end_s" -lt "$min_s" ] && end_s="$now_s"
   echo "committing $n entries (dow=$dow, today=$today_count, quiet=${quiet_days}d)"
-  commit_session "$end_s" "$n"
+  commit_session "$end_s" "$n" "$min_s"
 fi
