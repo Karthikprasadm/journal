@@ -31,17 +31,6 @@ pick_count() {
   fi
 }
 
-days_since_last_commit() {
-  local last now_s
-  last=$(git log -1 --format=%ct -- journal/ 2>/dev/null || true)
-  if [ -z "$last" ]; then
-    echo 999
-    return
-  fi
-  now_s=$($DATE +%s)
-  echo $(( (now_s - last) / 86400 ))
-}
-
 commits_today() {
   local today_start
   today_start=$($DATE -d "$($DATE +%Y-%m-%d) 00:00:00" +%Y-%m-%dT%H:%M:%S%:z)
@@ -143,7 +132,13 @@ else
   fi
 
   dow=$($DATE +%u)
-  quiet_days=$(days_since_last_commit)
+  now_s=$($DATE +%s)
+  last_s=$(git log -1 --format=%ct -- journal/ 2>/dev/null || true)
+  if [ -z "$last_s" ]; then
+    quiet_days=999
+  else
+    quiet_days=$(( (now_s - last_s) / 86400 ))
+  fi
   today_count=$(commits_today)
   skip=0
 
@@ -175,12 +170,11 @@ else
     n=$(rand_range 1 5)
   fi
 
-  now_s=$($DATE +%s)
   today_start_s=$($DATE -d "$($DATE +%Y-%m-%d) 00:00:00" +%s)
-  last_s=$(git log -1 --format=%ct -- journal/ 2>/dev/null || true)
   min_s="$today_start_s"
   if [ -n "$last_s" ] && [ "$last_s" -ge "$today_start_s" ]; then
-    min_s=$(( last_s + 60 ))
+    min_s=$(( last_s + 1 ))
+    [ "$min_s" -gt "$now_s" ] && min_s="$now_s"
   fi
   end_s=$(( now_s - $(rand_range 60 1200) ))
   [ "$end_s" -lt "$min_s" ] && end_s="$now_s"

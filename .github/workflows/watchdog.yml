@@ -30,7 +30,7 @@ jobs:
           else
             title="journal has not committed in ${{ steps.age.outputs.days }} days"
           fi
-          n=$(gh issue list --state open --search "journal has" --json number --jq 'length')
+          n=$(gh issue list --state open --search 'in:title "journal has"' --json number --jq 'length')
           if [ "$n" -eq 0 ]; then
             gh issue create --title "$title" \
               --body "Check: PAT expiry, branch protection on the default branch, Actions minutes, workflow disabled."

@@ -16,7 +16,6 @@ permissions:
   issues: write
 jobs:
   write:
-    if: github.repository_owner != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +23,9 @@ jobs:
           token: ${{ secrets.PUSH_PAT }}
           fetch-depth: 0
       - name: commit
-        run: bash scripts/commit.sh "${{ inputs.backfill_days || '0' }}"
+        env:
+          BACKFILL_DAYS: ${{ inputs.backfill_days || '0' }}
+        run: bash scripts/commit.sh "$BACKFILL_DAYS"
       - name: push
         run: |
           git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
