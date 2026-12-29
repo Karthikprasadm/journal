@@ -9,8 +9,7 @@ reads like a person's rather than a cron timer's.
 
 - `journal/YYYY-MM.md` — the log
 - `scripts/commit.sh` — appends and commits
-- `.github/workflows/` — journal, star, watchdog
-- `star_bot/` — queue-driven starring, small batches
+- `.github/workflows/` — journal, watchdog
 
 ## Running it
 
