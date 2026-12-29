@@ -1,0 +1,40 @@
+note: reading up on sqlite WAL mode
+wip: sketching retry helper
+journal: what broke today
+chore: tidy notes
+idea: batch the sync instead of per-row
+fix: off-by-one in cursor loop
+note: benchmarks are noisy, rerun later
+refactor: pull config into one place
+journal: long day, small progress
+todo: handle empty payload
+note: useful thread on idempotency keys
+wip: half done, parking this
+chore: bump deps
+journal: reviewed PR feedback
+idea: cache the lookup table
+fix: typo in error message
+note: sqlite locking explained well here
+wip: second pass at the parser
+journal: wrote tests first this time
+chore: reorganize notes
+note: reread the spec, missed a case
+wip: narrowing the types
+journal: slow start, got going after lunch
+fix: guard against nil in handler
+chore: drop unused import
+idea: log the shape, not the payload
+note: worth trying the streaming variant
+refactor: single exit point
+journal: pairing session on the queue
+todo: revisit the timeout value
+note: flaky test is the clock, not the code
+wip: splitting the module
+fix: correct return type
+journal: wrote up the bug
+chore: rename for clarity
+idea: debounce instead of throttle here
+note: docs for the config keys are stale
+wip: mid-refactor, tests red
+journal: mostly reading
+fix: handle empty list

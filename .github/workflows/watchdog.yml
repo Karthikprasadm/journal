@@ -1,0 +1,37 @@
+name: watchdog
+on:
+  schedule:
+    - cron: "7 12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: age
+        run: |
+          last=$(git log -1 --format=%ct -- journal/ || true)
+          if [ -z "$last" ]; then
+            echo "days=999" >> "$GITHUB_OUTPUT"
+          else
+            echo "days=$(( ($(date +%s) - last) / 86400 ))" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.age.outputs.days >= 3
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ steps.age.outputs.days }}" = "999" ]; then
+            title="journal has no commits"
+          else
+            title="journal has not committed in ${{ steps.age.outputs.days }} days"
+          fi
+          n=$(gh issue list --state open --search "journal has" --json number --jq 'length')
+          if [ "$n" -eq 0 ]; then
+            gh issue create --title "$title" \
+              --body "Check: PAT expiry, branch protection on the default branch, Actions minutes, workflow disabled."
+          fi

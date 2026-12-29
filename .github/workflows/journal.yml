@@ -1,0 +1,41 @@
+name: journal
+on:
+  schedule:
+    - cron: "12 5 * * *"
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+    inputs:
+      backfill_days:
+        description: "Backfill N past days (0 = normal run)"
+        default: "0"
+concurrency:
+  group: journal
+  cancel-in-progress: false
+permissions:
+  contents: write
+  issues: write
+jobs:
+  write:
+    if: github.repository_owner != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PUSH_PAT }}
+          fetch-depth: 0
+      - name: commit
+        run: bash scripts/commit.sh "${{ inputs.backfill_days || '0' }}"
+      - name: push
+        run: |
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: alarm
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          n=$(gh issue list --state open --search "journal workflow failing" --json number --jq 'length')
+          if [ "$n" -eq 0 ]; then
+            gh issue create --title "journal workflow failing" \
+              --body "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
